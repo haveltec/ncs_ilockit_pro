@@ -554,15 +554,13 @@ static uint16_t         m_uart_rx_message_len = 0;                  // Länge de
 //////////////////////////////////////////////////////////////
 //                     GSM / GPS                            //
 //////////////////////////////////////////////////////////////
-// UARTE00 ist mit dem GPS-Modul verbunden (TX = P2.08, RX = P2.00, 9600 Baud)
+// Das GPS-Modul haengt am UART mit dem Board-Alias gps-uart (aktuell UARTE21,
+// TX = P1.13, RX = P1.14, 9600 Baud).
 //
-// ACHTUNG: UARTE00 und SPIM00 sind derselbe Serial-Block (0x0004A000) - es kann
-// immer nur eines von beidem laufen. Ist im Board-DTS spi00 (CAN) aktiv, ist
-// uart00 zwangslaeufig deaktiviert und es gibt kein GPS-UART. Damit die
-// GPS-Logik trotzdem unveraendert uebersetzt, bleibt m_uart dann NULL; alle
-// UART-Zugriffe pruefen darauf.
-#if DT_NODE_HAS_STATUS_OKAY(DT_NODELABEL(uart00))
-const struct    device *const  m_uart = DEVICE_DT_GET(DT_NODELABEL(uart00));
+// Ist im Board-DTS kein GPS-UART aktiv, bleibt m_uart NULL, damit die
+// GPS-Logik trotzdem unveraendert uebersetzt; alle UART-Zugriffe pruefen darauf.
+#if DT_NODE_HAS_STATUS_OKAY(DT_ALIAS(gps_uart))
+const struct    device *const  m_uart = DEVICE_DT_GET(DT_ALIAS(gps_uart));
 #else
 const struct    device *const  m_uart = NULL;
 #endif
