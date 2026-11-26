@@ -3,7 +3,7 @@
 
 // Firmware-Version
 #define FIRMWARE_MAJOR  50
-#define FIRMWARE_MINOR  55
+#define FIRMWARE_MINOR  56
 
 #define CLOSE_BY_USER_AFTER_BLOCKING
 #define DFU_WITHOUT_CHECK
