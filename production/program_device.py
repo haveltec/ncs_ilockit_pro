@@ -173,7 +173,8 @@ def create_on_server(srv, name, unique_id, app_id):
         "uniqueId": unique_id,
         "configured": srv.getint("configured", 3),
         "uartAvailable": srv.getboolean("uart_available", True),
-        "appId": app_id,
+        # Als JSON-Zahl oder -String; die Ziffern sind in beiden Faellen exakt (kein Rundungsverlust)
+        "appId": int(app_id) if srv.getboolean("app_id_json_number", False) else app_id,
     }
     print(f"  > POST {url} {json.dumps(body)}")
     req = urllib.request.Request(
@@ -234,7 +235,10 @@ def program_one(cfg):
     serial = read_serial(serial_file)
     colorcode, colorcode_str = generate_colorcode()
     app_id_a, app_id_b = generate_app_id()
-    app_id = srv.get("app_id_format", "{b:08X}{a:08X}").format(a=app_id_a, b=app_id_b)
+    # v = 64-Bit-App-ID als vorzeichenlose Zahl (appId_b = obere, appId_a = untere 32 Bit),
+    # z.B. 0xD9FCBD9601EA89AD -> 15707638052336339373
+    app_id_value = (app_id_b << 32) | app_id_a
+    app_id = srv.get("app_id_format", "{v}").format(a=app_id_a, b=app_id_b, v=app_id_value)
 
     unique_id = f"{prefix}-{serial:05d}"
     name = f"ILOCKIT-{unique_id}"
