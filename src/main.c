@@ -6732,8 +6732,7 @@ static void can_send_identification(void)
     snprintf(hw_version, sizeof(hw_version), "%u", m_uicr_data.hardware_version);
 
     ili_can_matrix_identification1_pack(buf, ili_can_elock_version(),
-                                        "haveltec GmbH", "ILOCKIT PRO", model,
-                                        ILI_CAN_LOCKTYPE_FRAME);
+                                        "haveltec GmbH", "ILOCKIT PRO", model);
     if(ili_can_elock_send(buf) != 0)
     {
         LOG_WRN("CAN: Identification1 konnte nicht gesendet werden");
@@ -6763,7 +6762,7 @@ static void can_send_identification(void)
  * zusaetzlich eine IssueInfo.
  */
 /*
- * Gemeldete Dauer = laengste moegliche Dauer: bis zum Motor-Timeout. Spaetestens
+ * Dauer fuer ELockProperties = laengste moegliche Dauer: bis zum Motor-Timeout. Spaetestens
  * dann steht das Ergebnis fest - Endlage erreicht oder blockiert (IssueInfo).
  * Beim Schliessen kommt die Bewegungspruefung davor dazu (100 Samples, ~2,2 s).
  */
@@ -6835,6 +6834,21 @@ static void can_schedule_sleep(void)
 /**@brief   Fuehrt einen geplanten Stopp aus (Main-Schleife). */
 static void can_sleep_process(void)
 {
+    // eBike-System weg (Verkehr verstummt bzw. keine Quittung). Gesendet wird
+    // in dem Fall ohnehin nichts mehr (Kopplung in ili_can.c); hier wird der
+    // Controller schlafen gelegt. Neustart wie gehabt ueber IRQ_CHARGE_STARTED.
+    if(m_can_active && ili_can_elock_peer_lost())
+    {
+        m_can_sleep_at = 0;
+
+        (void)ili_can_elock_stop();
+        m_can_active = false;
+
+        // Ein laufendes Kommando kann das eBike ohnehin nicht mehr erfahren
+        LOG_INF("CAN: eBike-System weg - Controller im Sleep");
+        return;
+    }
+
     if(m_can_sleep_at == 0 || k_uptime_get() < m_can_sleep_at)
         return;
 
@@ -6881,17 +6895,40 @@ static void can_update_heartbeat(void)
 
 
 /**@brief   Nimmt ein gueltig signiertes Lock/Unlock entgegen (CAN-Empfangsthread). */
-static int can_cmd_handler(ili_can_secure_cmd_t cmd, uint8_t* p_duration)
+static int can_cmd_handler(ili_can_secure_cmd_t cmd)
 {
     // Ein Kommando nach dem anderen; waehrend des BLE-Bondings sperrt
     // motor_1_start() ohnehin
     if(m_can_cmd_request != 0 || m_can_cmd_running != 0 || m_bonding_mode_active)
         return -EBUSY;
 
-    *p_duration       = (cmd == ILI_CAN_CMD_LOCK) ? CAN_LOCK_DURATION_S : CAN_UNLOCK_DURATION_S;
     m_can_cmd_request = cmd;
 
     return 0;
+}
+
+
+/**@brief   Beantwortet ReqLockProperties mit ELockProperties (DBC v1.0.0).
+ *
+ * Rahmenschloss mit Motor und eigenem Akku; die Dauer ist die des
+ * Schliessvorgangs inkl. Bewegungspruefung.
+ */
+static void can_send_lock_properties(void)
+{
+    uint8_t buf[ILI_CAN_MATRIX_DLEN];
+
+    ili_can_matrix_lock_properties_pack(buf, ili_can_elock_version(),
+                                        ILI_CAN_LOCKTYPE_FRAME, CAN_LOCK_DURATION_S,
+                                        true, true);
+
+    if(ili_can_elock_send(buf) != 0)
+    {
+        LOG_WRN("CAN: ELockProperties konnte nicht gesendet werden");
+        return;
+    }
+
+    LOG_INF("CAN: ELockProperties gesendet (Rahmenschloss, %u s, Motor, eigener Akku)",
+            CAN_LOCK_DURATION_S);
 }
 
 
@@ -7018,6 +7055,9 @@ static void can_rx_handler(const uint8_t* p_data, void* p_user)
 
             if(req.req_identification_data)
                 can_send_identification();
+
+            if(req.req_lock_properties)
+                can_send_lock_properties();
 
             if(req.req_nonce)
                 ili_can_bond_nonce_request();
