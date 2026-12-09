@@ -6796,6 +6796,12 @@ static uint8_t          m_can_cmd_settle  = 0;
 static bool    m_can_active   = false;
 static int64_t m_can_sleep_at = 0;                 // Zeitpunkt fuer den Stopp, 0 = keiner geplant
 
+#ifdef CAN_DEBUG_LED
+// Gegenseitige Authentifizierung gerade abgeschlossen - gesetzt im CAN-Thread,
+// ausgewertet (gruene LED) in der Main-Schleife
+static volatile bool m_can_auth_led = false;
+#endif
+
 
 /**@brief   Startet die CAN-Kommunikation mit dem eBike-System. */
 static void can_start(void)
@@ -6846,6 +6852,9 @@ static void can_sleep_process(void)
 
         // Ein laufendes Kommando kann das eBike ohnehin nicht mehr erfahren
         LOG_INF("CAN: eBike-System weg - Controller im Sleep");
+#ifdef CAN_DEBUG_LED
+        led_timed(ILI_LED_R, LED_STATIC);   // 5 s rot
+#endif
         return;
     }
 
@@ -7031,8 +7040,20 @@ static void can_cmd_process(void)
 
 static void can_rx_handler(const uint8_t* p_data, void* p_user)
 {
+#ifdef CAN_DEBUG_LED
+    bool was_done = (ili_can_auth_state() == ILI_CAN_AUTH_STATE_DONE);
+
+    if(ili_can_auth_handle(p_data))
+    {
+        // Anmeldung am eBike-System erfolgreich: gruene LED
+        if(!was_done && ili_can_auth_state() == ILI_CAN_AUTH_STATE_DONE)
+            m_can_auth_led = true;
+        return;
+    }
+#else
     if(ili_can_auth_handle(p_data))
         return;
+#endif
 
     // Vor erfolgreicher Authentifizierung darf laut Spezifikation 12.2
     // nichts anderes verarbeitet werden
@@ -7436,6 +7457,15 @@ TD("TODOs:");
             m_start_factory_reset = false;
             factory_reset();
         }
+
+#ifdef CAN_DEBUG_LED
+        // Anmeldung am eBike-System erfolgreich
+        if(m_can_auth_led)
+        {
+            m_can_auth_led = false;
+            led_timed(ILI_LED_G, LED_STATIC);   // 5 s gruen
+        }
+#endif
 
         // Lock/Unlock vom eBike-System ausfuehren und den Heartbeat nachziehen
         can_cmd_process();

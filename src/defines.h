@@ -3,10 +3,11 @@
 
 // Firmware-Version
 #define FIRMWARE_MAJOR  50
-#define FIRMWARE_MINOR  56
+#define FIRMWARE_MINOR  57
 
 #define CLOSE_BY_USER_AFTER_BLOCKING
 #define DFU_WITHOUT_CHECK
+//#define CAN_DEBUG_LED                   // CAN-Test: 5 s gruen bei Anmeldung am eBike, 5 s rot bei CAN-Sleep (eBike weg)
 
 // Memory Layout
 // https://infocenter.nordicsemi.com/index.jsp?topic=%2Fsdk_nrf5_v17.1.0%2Flib_bootloader.html&anchor=lib_bootloader_memory
