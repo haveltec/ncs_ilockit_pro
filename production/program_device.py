@@ -296,7 +296,8 @@ def update_one(cfg):
             "(loescht alles, schreibt UICR-Werte aus dem Protokoll neu; Bonds und Find-My-Provisionierung gehen verloren)")
 
     print("[2/2] Firmware programmieren (nur belegte Bereiche loeschen)")
-    program_firmware(resolve(fw.get("file")), debugger_serial,
+    update_file = resolve(fw.get("update_file", "").strip() or fw.get("file"))
+    program_firmware(update_file, debugger_serial,
                      erase_mode="ERASE_RANGES_TOUCHED_BY_FIRMWARE", reset="RESET_SYSTEM")
     print("OK: Update fertig.")
 
