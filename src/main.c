@@ -6897,9 +6897,12 @@ static void can_update_heartbeat(void)
 {
     bool bonded = ili_can_bond_is_bonded();
 
+    // bondable erst nach abgeschlossener Einrichtung: m_factory_condition wird
+    // erst false, wenn der Farbcode gespeichert und der App-Bond abgelegt ist
+    // (Handsender lassen sich nicht aus dem Werkszustand anlernen)
     ili_can_elock_set_state(can_lock_state(),
                             bonded ? ILI_CAN_BOND_BONDED : ILI_CAN_BOND_UNBONDED,
-                            !bonded);
+                            !bonded && !m_factory_condition);
 }
 
 
